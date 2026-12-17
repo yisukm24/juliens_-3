@@ -1,21 +1,21 @@
 const PALETTES = [
-  // 0: Carmesí clásico profundo
-  { base: [0.78, 0.04, 0.22], mid: [0.94, 0.24, 0.44], rim: [1.0, 0.84, 0.88], deep: [0.35, 0.01, 0.10] },
-  // 1: Rubí aterciopelado oscuro
-  { base: [0.58, 0.02, 0.16], mid: [0.85, 0.12, 0.32], rim: [0.98, 0.68, 0.78], deep: [0.24, 0.00, 0.07] },
-  // 2: Carmesí cálido con destellos dorados (tipo Rembrandt)
-  { base: [0.82, 0.09, 0.24], mid: [0.96, 0.46, 0.28], rim: [1.0, 0.88, 0.56], deep: [0.40, 0.02, 0.12] },
-  // 3: Dorado miel con vetas carmesí
-  { base: [0.92, 0.64, 0.14], mid: [0.88, 0.24, 0.36], rim: [1.0, 0.92, 0.68], deep: [0.45, 0.12, 0.08] },
-  // 4: Ámbar dorado luminoso
-  { base: [0.96, 0.76, 0.22], mid: [0.94, 0.48, 0.26], rim: [1.0, 0.95, 0.78], deep: [0.52, 0.24, 0.06] }
+  // 0: Carmesí aterciopelado natural
+  { base: [0.62, 0.06, 0.18], mid: [0.84, 0.20, 0.34], rim: [0.96, 0.66, 0.72], deep: [0.18, 0.02, 0.06] },
+  // 1: Borgoña vino profundo
+  { base: [0.42, 0.03, 0.12], mid: [0.68, 0.12, 0.26], rim: [0.88, 0.48, 0.58], deep: [0.12, 0.01, 0.04] },
+  // 2: Carmesí cálido con filo dorado suave
+  { base: [0.60, 0.08, 0.18], mid: [0.82, 0.32, 0.22], rim: [0.95, 0.78, 0.45], deep: [0.20, 0.03, 0.06] },
+  // 3: Oro antiguo y ámbar suave
+  { base: [0.72, 0.46, 0.12], mid: [0.78, 0.26, 0.26], rim: [0.96, 0.84, 0.54], deep: [0.24, 0.08, 0.04] },
+  // 4: Dorado miel cálido
+  { base: [0.80, 0.56, 0.16], mid: [0.84, 0.38, 0.20], rim: [0.96, 0.88, 0.64], deep: [0.28, 0.12, 0.04] }
 ];
 
 const C = {
-  indigo: [0.10, 0.02, 0.18],
-  gold: [0.98, 0.82, 0.22],
-  leafD: [0.09, 0.24, 0.11],
-  leafL: [0.28, 0.48, 0.30]
+  indigo: [0.05, 0.00, 0.10],
+  gold: [0.98, 0.76, 0.14],
+  leafD: [0.03, 0.11, 0.05],
+  leafL: [0.14, 0.30, 0.17]
 };
 
 function tulipSurface(o) {
@@ -121,12 +121,13 @@ function addTepal(fr, o, mode, nPts, nHair, palIndex = 0) {
       c = mix3(c, C.gold, goldRing * 0.82);
     }
 
-    const diff = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
-    let sh = (0.42 + 0.78 * diff) * (0.55 + 0.45 * smooth(0, 0.28, u)) * (0.86 + 0.28 * rand());
-    if (rand() < 0.035) sh *= 1.45;
+    // Iluminación
+    const diff = Math.pow(Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]), 1.35);
+    const rimLight = Math.pow(1.0 - Math.abs(n[2]), 2.0) * 0.35;
+    let sh = (0.28 + 0.95 * diff + rimLight) * (0.52 + 0.48 * smooth(0, 0.30, u)) * (0.85 + 0.30 * rand());
+    if (rand() < 0.03) sh *= 1.40;
     c = [Math.min(1, c[0] * sh), Math.min(1, c[1] * sh), Math.min(1, c[2] * sh)];
     put(PTS, W, c, [0, 0, 0], rand(), 0);
-    if (i % 14 === 0) surfSamples.push(W);
   }
 
   

@@ -1,3 +1,6 @@
+// Variables globales de audio accesibles desde main.js
+window.audioReactive = { bass: 0, treble: 0 };
+
 (function () {
   const hud = document.getElementById('hud');
   const btnMusic = document.getElementById('btn-music');
@@ -16,49 +19,86 @@
 
   let musicStarted = false;
   let userMuted = false;
+  let audioCtx = null;
+  let analyser = null;
+  let dataArray = null;
 
-  function fadeInAudio() {
-    bgm.volume = 0.05;
-    const targetVol = 0.7;
-    const step = setInterval(() => {
-      if (bgm.paused || userMuted) {
-        clearInterval(step);
-        return;
-      }
-      if (bgm.volume < targetVol - 0.05) {
-        bgm.volume += 0.05;
-      } else {
-        bgm.volume = targetVol;
-        clearInterval(step);
-      }
-    }, 100);
+  bgm.volume = 0.78;
+  bgm.playbackRate = 0.88;     
+  bgm.preservesPitch = true;  
+  bgm.webkitPreservesPitch = false;
+
+
+  function setupAnalyser() {
+    if (audioCtx) return;
+    try {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContext();
+      const source = audioCtx.createMediaElementSource(bgm);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.86; // Suavizado sedoso ideal para Mitski
+      source.connect(analyser);
+      analyser.connect(audioCtx.destination);
+      dataArray = new Uint8Array(analyser.frequencyBinCount);
+    } catch (e) {
+      analyser = null;
+    }
   }
 
-  function tryPlayMusic() {
-    if (musicStarted || userMuted) return;
-    bgm.play().then(() => {
-      musicStarted = true;
-      iconMusic.innerHTML = VOL_ON_SVG;
-      fadeInAudio();
-      window.removeEventListener('pointerdown', tryPlayMusic);
-      window.removeEventListener('touchstart', tryPlayMusic);
-      window.removeEventListener('click', tryPlayMusic);
-    }).catch(() => {});
+  // Actualiza suavemente los niveles de graves (piano/bajo) y agudos (voz/cuerdas)
+  function updateAudioLevels() {
+    if (analyser && !bgm.paused && dataArray) {
+      analyser.getByteFrequencyData(dataArray);
+      let bassSum = 0;
+      for (let i = 1; i <= 10; i++) bassSum += dataArray[i];
+      let trebleSum = 0;
+      for (let i = 18; i <= 55; i++) trebleSum += dataArray[i];
+
+      const rawBass = (bassSum / 10) / 255;
+      const rawTreble = (trebleSum / 38) / 255;
+
+      window.audioReactive.bass += (rawBass - window.audioReactive.bass) * 0.12;
+      window.audioReactive.treble += (rawTreble - window.audioReactive.treble) * 0.14;
+    } else {
+      window.audioReactive.bass *= 0.92;
+      window.audioReactive.treble *= 0.92;
+    }
+    requestAnimationFrame(updateAudioLevels);
+  }
+  updateAudioLevels();
+
+  function playAudio() {
+    setupAnalyser();
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+    if (bgm.readyState === 0) bgm.load();
+    const promise = bgm.play();
+    if (promise !== undefined) {
+      promise.then(() => {
+        musicStarted = true;
+        userMuted = false;
+        iconMusic.innerHTML = VOL_ON_SVG;
+        window.removeEventListener('pointerdown', autoStart);
+        window.removeEventListener('touchstart', autoStart);
+        window.removeEventListener('click', autoStart);
+      }).catch(() => {});
+    }
   }
 
-  window.addEventListener('pointerdown', tryPlayMusic);
-  window.addEventListener('touchstart', tryPlayMusic);
-  window.addEventListener('click', tryPlayMusic);
+  function autoStart() {
+    if (!musicStarted && !userMuted) playAudio();
+  }
+
+  window.addEventListener('pointerdown', autoStart);
+  window.addEventListener('touchstart', autoStart);
+  window.addEventListener('click', autoStart);
 
   btnMusic.addEventListener('click', e => {
     e.stopPropagation();
     if (bgm.paused) {
-      userMuted = false;
-      bgm.play().then(() => {
-        musicStarted = true;
-        iconMusic.innerHTML = VOL_ON_SVG;
-        fadeInAudio();
-      }).catch(err => console.error('Error al reproducir audio:', err));
+      playAudio();
     } else {
       userMuted = true;
       bgm.pause();
@@ -70,6 +110,7 @@
     if (document.hidden && !bgm.paused) {
       bgm.pause();
     } else if (!document.hidden && musicStarted && !userMuted) {
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
       bgm.play().catch(() => {});
     }
   });

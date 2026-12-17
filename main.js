@@ -11,7 +11,7 @@ attribute vec3 aPos, aCol, aVec;
 attribute vec2 aSF;
 uniform mat3 uR;
 uniform float uT, uF, uAsp, uPs, uAlpha, uBias, uHair, uMode;
-uniform vec2 uPan;
+uniform vec2 uPan, uAudio;
 uniform vec3 uTouch;
 varying vec4 vC;
 varying float vMode;
@@ -30,14 +30,22 @@ void main(){
   vec3 p = aPos;
 
   float sway = clamp((p.y + 2.5) / 3.7, 0.12, 1.15);
+  float bass = uAudio.x;
+  float treble = uAudio.y;
 
-  p += 0.048 * sway * flow(p, uT);
-  p += 0.013 * sway * flow(p*3.7 + 4.0, uT*1.9);
-  p += 0.0035 * vec3(sin(uT*2.3 + s*90.0), cos(uT*2.9 + s*70.0), sin(uT*1.7 + s*50.0));
+  if (uMode < 1.5) {
+    p.xz *= 1.0 + bass * 0.045 * sway;
+    p.y += bass * 0.025 * sway;
+  }
+
+  float windBoost = 1.0 + bass * 0.35;
+  p += 0.044 * sway * windBoost * flow(p, uT * 0.62);
+  p += 0.012 * sway * flow(p*3.7 + 4.0, uT*1.4);
+  p += 0.003 * vec3(sin(uT*2.1 + s*90.0), cos(uT*2.6 + s*70.0), sin(uT*1.5 + s*50.0));
 
   if (uMode > 1.5) {
-    p += aVec * sin(uT * 0.7 + s * 25.0) * 1.4;
-    p.y += sin(uT * 0.5 + s * 40.0) * 0.14;
+    p += aVec * sin(uT * 0.65 + s * 25.0) * (1.35 + treble * 0.55);
+    p.y += sin(uT * 0.45 + s * 40.0) * 0.14 + treble * 0.12 * sin(s * 12.0 + uT);
   } else {
     vec3 hv = aVec * uHair * (0.7 + 0.5*sin(uT*1.4 + s*40.0));
     hv += length(aVec) * 0.4 * vec3(sin(uT*2.1 + s*61.0), cos(uT*1.7 + s*47.0), sin(uT*1.3 + s*29.0));
@@ -58,16 +66,24 @@ void main(){
   float w = 6.5 - q.z;
   gl_Position = vec4((q.x + uPan.x)*uF/uAsp, (q.y + 0.22 + uPan.y)*uF, (-q.z*0.15 - uBias)*w, w);
 
+  // Profundidad atmosférica: lo que está más atrás (q.z < 0) se hunde en sombra dramática
+  float depthShade = clamp(0.60 + (q.z + 1.3) * 0.26, 0.52, 1.15);
+
+
   float isHeart = (uMode > 1.5 && tip > 1.5) ? 1.0 : 0.0;
-  float twinkle = (uMode > 1.5) ? (0.75 + 0.55 * sin(uT * 2.4 + s * 50.0)) : 1.0;
-  float shapeScale = (isHeart > 0.5) ? 3.2 : 1.0;
+  float twinkle = (uMode > 1.5) ? (0.75 + 0.50 * sin(uT * 2.2 + s * 50.0) + treble * 0.45) : (1.0 + bass * 0.14);
+  float shapeScale = (isHeart > 0.5) ? 3.3 : 1.0;
   gl_PointSize = uPs * twinkle * shapeScale * 6.5 / w;
 
+  // Lumin
+  vec3 col = aCol * depthShade * (0.92 + bass * 0.14);
   float alpha = uAlpha * (1.0 - 0.45*tip);
   if (uMode > 1.5) {
-    alpha = uAlpha * (0.45 + 0.45 * sin(uT * 1.8 + s * 33.0));
+    float baseAlpha = (isHeart > 0.5) ? 0.48 : 0.72;
+    alpha = uAlpha * baseAlpha * clamp(0.45 + 0.45 * sin(uT * 1.7 + s * 33.0) + treble * 0.35, 0.0, 1.0);
+    col *= (0.92 + treble * 0.18);
   }
-  vC = vec4(aCol, alpha);
+  vC = vec4(col, alpha);
   vMode = uMode;
   vShape = isHeart;
 }`;
@@ -91,19 +107,21 @@ float sdHeart(vec2 p) {
 
 void main(){
   if (vShape > 0.5) {
-    vec2 p = (gl_PointCoord - vec2(0.5)) * 2.2;
+    //(blur)
+    vec2 p = (gl_PointCoord - vec2(0.5)) * 2.65;
     p.y = -p.y + 0.55;
     float d = sdHeart(p);
-    if (d > 0.04) discard;
-    float edge = smoothstep(0.04, -0.08, d);
-    float innerGlow = smoothstep(0.0, -0.45, d);
-    gl_FragColor = vec4(vC.rgb * (1.0 + 0.35 * innerGlow), vC.a * edge * 0.92);
+    if (d > 0.38) discard;
+    // Desenfoque gaussiano
+    float blur = smoothstep(0.36, -0.22, d);
+    blur = blur * blur;
+    gl_FragColor = vec4(vC.rgb * 0.92, vC.a * blur);
   } else if (vMode > 0.5) {
     vec2 c = gl_PointCoord - vec2(0.5);
     float r = dot(c, c) * 4.0;
     if (r > 1.0) discard;
-    float glow = exp(-r * (vMode > 1.5 ? 2.4 : 1.5));
-    gl_FragColor = vec4(vC.rgb * (0.85 + 0.35 * glow), vC.a * glow);
+    float glow = exp(-r * (vMode > 1.5 ? 2.8 : 1.7));
+    gl_FragColor = vec4(vC.rgb * (0.82 + 0.30 * glow), vC.a * glow);
   } else {
     gl_FragColor = vC;
   }
@@ -126,7 +144,7 @@ gl.useProgram(prog);
 const loc = {};
 for (const n of ['aPos', 'aCol', 'aVec', 'aSF']) loc[n] = gl.getAttribLocation(prog, n);
 const U = {};
-for (const n of ['uR', 'uT', 'uF', 'uAsp', 'uPs', 'uAlpha', 'uBias', 'uHair', 'uMode', 'uPan', 'uTouch']) {
+for (const n of ['uR', 'uT', 'uF', 'uAsp', 'uPs', 'uAlpha', 'uBias', 'uHair', 'uMode', 'uPan', 'uTouch', 'uAudio']) {
   U[n] = gl.getUniformLocation(prog, n);
 }
 
@@ -174,7 +192,14 @@ function frameLoop(now) {
   last = now;
   if (!paused) t += dt;
 
+  const bass = window.audioReactive ? window.audioReactive.bass : 0;
+  const treble = window.audioReactive ? window.audioReactive.treble : 0;
+
   if (!cam.dragging) {
+    // Giro
+    if (!paused) {
+      cam.yaw += dt * (0.065 + bass * 0.03);
+    }
     cam.yaw += cam.vy;
     cam.pitch = clamp(cam.pitch + cam.vp, -1.15, 1.15);
     cam.vy *= 0.92;
@@ -185,13 +210,8 @@ function frameLoop(now) {
   pan.y += (pan.ty - pan.y) * 0.14;
   touchPoint.active += (touchPoint.targetActive - touchPoint.active) * 0.12;
 
-
-  if (!paused && !cam.dragging) {
-    cam.yaw += dt * 0.14;
-  }
-
   const ay = cam.yaw;
-  const ax = Math.sin(t * 0.17 + 1) * 0.045 + cam.pitch;
+  const ax = Math.sin(t * 0.16 + 1) * 0.045 + cam.pitch;
   const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
   const R = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
   const asp = cv.width / cv.height;
@@ -211,6 +231,7 @@ function frameLoop(now) {
   gl.uniform1f(U.uHair, 1.0 + 0.45 * Math.sin(t * 0.55));
   gl.uniform2f(U.uPan, pan.x, pan.y);
   gl.uniform3f(U.uTouch, touchPoint.x, touchPoint.y, touchPoint.active);
+  gl.uniform2f(U.uAudio, bass, treble);
 
   // 1. Puntos principales de tulipanes
   gl.disable(gl.BLEND);
@@ -226,7 +247,7 @@ function frameLoop(now) {
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   gl.depthMask(false);
   gl.uniform1f(U.uMode, 0.0);
-  gl.uniform1f(U.uAlpha, 0.2);
+  gl.uniform1f(U.uAlpha, 0.12 + bass * 0.02);
   bind(B.conn);
   gl.drawArrays(gl.LINES, 0, B.conn.n);
 
@@ -235,7 +256,7 @@ function frameLoop(now) {
   bind(B.hair);
   gl.drawArrays(gl.LINES, 0, B.hair.n);
 
-  // 3. Polen dorado flotando
+  // 3. Polen dorado y corazones flotando con la voz
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
   gl.uniform1f(U.uMode, 2.0);
   gl.uniform1f(U.uPs, ptSize * 1.85);

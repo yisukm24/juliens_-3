@@ -4,21 +4,21 @@ function addLeaf(origin, axis, L) {
     fr,
     {
       L,
-      W: L * 0.24,
-      az: 0, // Sin torsión lateral para que abran simétricamente en abanico
-      phi0: rnd(0.55, 0.72),
-      cup: rnd(0.18, 0.28),
-      lip: rnd(0.20, 0.35),
-      tw: rnd(-0.18, 0.18),
-      bend: rnd(-0.05, 0.05),
-      k: 0.36,
-      ruf: 0.08,
-      fr: 8,
+      W: L * 0.135, // Más estrechas y lanceoladas como hojas reales de tulipán
+      az: 0,
+      phi0: rnd(0.45, 0.65),
+      cup: rnd(0.14, 0.24),
+      lip: rnd(0.35, 0.55), // Punta arqueada elegantemente hacia afuera
+      tw: rnd(-0.22, 0.22),
+      bend: rnd(-0.06, 0.06),
+      k: 0.32,
+      ruf: 0.10,
+      fr: 7,
       ph: rnd(0, TAU)
     },
     'leaf',
-    6200,
-    140,
+    5800,
+    90,
     0
   );
 }
@@ -150,17 +150,17 @@ function buildScene() {
   }
 
   // hojas
-  for (let i = 0; i < 12; i++) {
-    const ang = (i / 12) * TAU;
+  for (let i = 0; i < 10; i++) {
+    const ang = (i / 10) * TAU + 0.1;
     const outer = i % 2 === 0;
-    const ox = Math.cos(ang) * (outer ? 0.28 : 0.20);
-    const oz = Math.sin(ang) * (outer ? 0.28 : 0.20);
+    const ox = Math.cos(ang) * (outer ? 0.22 : 0.15);
+    const oz = Math.sin(ang) * (outer ? 0.22 : 0.15);
     const dir = norm([
-      Math.cos(ang) * (outer ? 0.82 : 0.60),
-      outer ? 0.56 : 0.80,
-      Math.sin(ang) * (outer ? 0.82 : 0.60)
+      Math.cos(ang) * (outer ? 0.72 : 0.48),
+      outer ? 0.68 : 0.86,
+      Math.sin(ang) * (outer ? 0.72 : 0.48)
     ]);
-    addLeaf([ox, outer ? -0.92 : -0.78, oz], dir, outer ? 1.25 : 1.15);
+    addLeaf([ox, outer ? -1.05 : -0.92, oz], dir, outer ? 1.48 : 1.38);
   }
 
   for (const b of buds) {
@@ -217,12 +217,12 @@ function addPollen() {
     let col;
 
     if (isHeart) {
-      col = rand() < 0.6 ? [0.96, 0.24, 0.46] : [1.0, 0.62, 0.74]; // Carmesí o rosa suave
+      col = rand() < 0.65 ? [0.92, 0.06, 0.24] : [0.72, 0.02, 0.18];
     } else {
       const r = rand();
-      if (r < 0.50) col = [1.0, 0.86, 0.32];      // Dorado cálido
-      else if (r < 0.82) col = [1.0, 0.94, 0.76]; // Champán
-      else col = [0.85, 0.92, 1.0];               // Destello estelar
+      if (r < 0.55) col = [1.0, 0.76, 0.18];      // Oro intenso
+      else if (r < 0.85) col = [0.95, 0.35, 0.48]; // Destello carmesí
+      else col = [1.0, 0.88, 0.55];               // Chispa cálida
     }
 
     const drift = [rnd(-0.12, 0.12), rnd(0.06, 0.22), rnd(-0.12, 0.12)];
