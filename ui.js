@@ -18,15 +18,15 @@
   let userMuted = false;
 
   function fadeInAudio() {
-    bgm.volume = 0;
-    const targetVol = 0.65;
+    bgm.volume = 0.05;
+    const targetVol = 0.7;
     const step = setInterval(() => {
       if (bgm.paused || userMuted) {
         clearInterval(step);
         return;
       }
-      if (bgm.volume < targetVol - 0.04) {
-        bgm.volume += 0.04;
+      if (bgm.volume < targetVol - 0.05) {
+        bgm.volume += 0.05;
       } else {
         bgm.volume = targetVol;
         clearInterval(step);
@@ -34,16 +34,21 @@
     }, 100);
   }
 
-  function startMusicOnFirstTouch() {
+  function tryPlayMusic() {
     if (musicStarted || userMuted) return;
     bgm.play().then(() => {
       musicStarted = true;
       iconMusic.innerHTML = VOL_ON_SVG;
       fadeInAudio();
+      window.removeEventListener('pointerdown', tryPlayMusic);
+      window.removeEventListener('touchstart', tryPlayMusic);
+      window.removeEventListener('click', tryPlayMusic);
     }).catch(() => {});
   }
 
-  window.addEventListener('pointerdown', startMusicOnFirstTouch, { once: true });
+  window.addEventListener('pointerdown', tryPlayMusic);
+  window.addEventListener('touchstart', tryPlayMusic);
+  window.addEventListener('click', tryPlayMusic);
 
   btnMusic.addEventListener('click', e => {
     e.stopPropagation();
@@ -53,7 +58,7 @@
         musicStarted = true;
         iconMusic.innerHTML = VOL_ON_SVG;
         fadeInAudio();
-      }).catch(() => {});
+      }).catch(err => console.error('Error al reproducir audio:', err));
     } else {
       userMuted = true;
       bgm.pause();
@@ -61,7 +66,6 @@
     }
   });
 
-  // Pausa la música si bloquea el celular o cambia de app
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && !bgm.paused) {
       bgm.pause();
