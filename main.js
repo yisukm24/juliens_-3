@@ -15,6 +15,7 @@ uniform vec2 uPan;
 uniform vec3 uTouch;
 varying vec4 vC;
 varying float vMode;
+varying float vShape;
 
 vec3 flow(vec3 p, float t){
   return vec3(
@@ -45,7 +46,6 @@ void main(){
 
   vec3 q = uR * p;
 
-  // Reacción táctil: los pétalos y el polen se mecen suavemente cerca del dedo
   if (uTouch.z > 0.01) {
     vec2 screenApprox = vec2(q.x + uPan.x, q.y + 0.22 + uPan.y);
     vec2 diff = screenApprox - uTouch.xy;
@@ -58,8 +58,11 @@ void main(){
   float w = 6.5 - q.z;
   gl_Position = vec4((q.x + uPan.x)*uF/uAsp, (q.y + 0.22 + uPan.y)*uF, (-q.z*0.15 - uBias)*w, w);
 
+  float isHeart = (uMode > 1.5 && tip > 1.5) ? 1.0 : 0.0;
   float twinkle = (uMode > 1.5) ? (0.75 + 0.55 * sin(uT * 2.4 + s * 50.0)) : 1.0;
-  gl_PointSize = uPs * twinkle * 6.5 / w;
+  // Los corazones son un poco más grandes para que su silueta se distinga con claridad
+  float shapeScale = (isHeart > 0.5) ? 2.3 : 1.0;
+  gl_PointSize = uPs * twinkle * shapeScale * 6.5 / w;
 
   float alpha = uAlpha * (1.0 - 0.45*tip);
   if (uMode > 1.5) {
@@ -67,15 +70,27 @@ void main(){
   }
   vC = vec4(aCol, alpha);
   vMode = uMode;
+  vShape = isHeart;
 }`;
 
 const FS = `
 precision mediump float;
 varying vec4 vC;
 varying float vMode;
+varying float vShape;
 
 void main(){
-  if (vMode > 0.5) {
+  if (vShape > 0.5) {
+    // Ecuación implícita de corazón suave en gl_PointCoord
+    vec2 p = (gl_PointCoord - vec2(0.5)) * 2.35;
+    p.y = -p.y + 0.22;
+    p.x = abs(p.x);
+    float a = p.x * p.x + p.y * p.y - 0.58;
+    float heart = a * a * a - p.x * p.x * p.y * p.y * p.y;
+    if (heart > 0.04) discard;
+    float edge = smoothstep(0.04, -0.06, heart);
+    gl_FragColor = vec4(vC.rgb * 1.15, vC.a * edge * 0.9);
+  } else if (vMode > 0.5) {
     vec2 c = gl_PointCoord - vec2(0.5);
     float r = dot(c, c) * 4.0;
     if (r > 1.0) discard;
@@ -162,8 +177,13 @@ function frameLoop(now) {
   pan.y += (pan.ty - pan.y) * 0.14;
   touchPoint.active += (touchPoint.targetActive - touchPoint.active) * 0.12;
 
-  const ay = Math.sin(t * 0.23) * 0.10 + cam.yaw;
-  const ax = Math.sin(t * 0.17 + 1) * 0.04 + cam.pitch;
+
+  if (!paused && !cam.dragging) {
+    cam.yaw += dt * 0.14;
+  }
+
+  const ay = cam.yaw;
+  const ax = Math.sin(t * 0.17 + 1) * 0.045 + cam.pitch;
   const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
   const R = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
   const asp = cv.width / cv.height;
