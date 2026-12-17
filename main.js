@@ -60,8 +60,7 @@ void main(){
 
   float isHeart = (uMode > 1.5 && tip > 1.5) ? 1.0 : 0.0;
   float twinkle = (uMode > 1.5) ? (0.75 + 0.55 * sin(uT * 2.4 + s * 50.0)) : 1.0;
-  // Los corazones son un poco más grandes para que su silueta se distinga con claridad
-  float shapeScale = (isHeart > 0.5) ? 2.3 : 1.0;
+  float shapeScale = (isHeart > 0.5) ? 3.2 : 1.0;
   gl_PointSize = uPs * twinkle * shapeScale * 6.5 / w;
 
   float alpha = uAlpha * (1.0 - 0.45*tip);
@@ -79,17 +78,26 @@ varying vec4 vC;
 varying float vMode;
 varying float vShape;
 
+float sdHeart(vec2 p) {
+  p.x = abs(p.x);
+  if (p.y + p.x > 1.0) {
+    vec2 d = p - vec2(0.25, 0.75);
+    return sqrt(dot(d, d)) - 0.35355339;
+  }
+  vec2 d1 = p - vec2(0.0, 1.0);
+  vec2 d2 = p - 0.5 * max(p.x + p.y, 0.0);
+  return sqrt(min(dot(d1, d1), dot(d2, d2))) * sign(p.x - p.y);
+}
+
 void main(){
   if (vShape > 0.5) {
-    // Ecuación implícita de corazón suave en gl_PointCoord
-    vec2 p = (gl_PointCoord - vec2(0.5)) * 2.35;
-    p.y = -p.y + 0.22;
-    p.x = abs(p.x);
-    float a = p.x * p.x + p.y * p.y - 0.58;
-    float heart = a * a * a - p.x * p.x * p.y * p.y * p.y;
-    if (heart > 0.04) discard;
-    float edge = smoothstep(0.04, -0.06, heart);
-    gl_FragColor = vec4(vC.rgb * 1.15, vC.a * edge * 0.9);
+    vec2 p = (gl_PointCoord - vec2(0.5)) * 2.2;
+    p.y = -p.y + 0.55;
+    float d = sdHeart(p);
+    if (d > 0.04) discard;
+    float edge = smoothstep(0.04, -0.08, d);
+    float innerGlow = smoothstep(0.0, -0.45, d);
+    gl_FragColor = vec4(vC.rgb * (1.0 + 0.35 * innerGlow), vC.a * edge * 0.92);
   } else if (vMode > 0.5) {
     vec2 c = gl_PointCoord - vec2(0.5);
     float r = dot(c, c) * 4.0;
