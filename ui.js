@@ -24,7 +24,7 @@ window.audioReactive = { bass: 0, treble: 0 };
   let dataArray = null;
 
   bgm.volume = 0.78;
-  bgm.playbackRate = 0.88;     
+  bgm.playbackRate = 0.90;     
   bgm.preservesPitch = true;  
   bgm.webkitPreservesPitch = false;
 
